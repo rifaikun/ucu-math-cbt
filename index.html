@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ucu Math CBT</title>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Segoe UI}
+
+body{
+background:linear-gradient(135deg,#ff9800,#ffe0b2);
+min-height:100vh;
+display:flex;
+justify-content:center;
+align-items:center;
+}
+
+.app{
+width:95%;
+max-width:900px;
+background:rgba(255,255,255,0.9);
+border-radius:25px;
+padding:25px;
+box-shadow:0 20px 40px rgba(0,0,0,.2);
+}
+
+h1{text-align:center;color:#e65100;margin-bottom:10px}
+h3{margin:10px 0;color:#bf360c}
+
+.card{
+background:white;
+padding:20px;
+border-radius:18px;
+box-shadow:0 8px 20px rgba(0,0,0,.1);
+margin:10px 0;
+}
+
+input{
+width:100%;
+padding:12px;
+border-radius:10px;
+border:1px solid #ddd;
+margin:6px 0;
+background:#fff3e0;
+}
+
+button{
+width:100%;
+padding:12px;
+margin:6px 0;
+border:none;
+border-radius:10px;
+background:linear-gradient(135deg,#ff9800,#f57c00);
+color:white;
+font-weight:bold;
+cursor:pointer;
+}
+
+button:hover{opacity:.9}
+
+.question{
+background:#fff;
+padding:12px;
+border-radius:12px;
+margin:8px 0;
+box-shadow:0 4px 10px rgba(0,0,0,.08);
+}
+
+#timer{
+text-align:center;
+font-size:22px;
+font-weight:bold;
+color:#bf360c;
+margin:10px 0;
+}
+
+.result{
+text-align:center;
+font-size:20px;
+font-weight:bold;
+color:#d84315;
+}
+
+table{
+width:100%;
+border-collapse:collapse;
+margin-top:10px;
+}
+
+th{
+background:#ff9800;
+color:white;
+}
+
+td,th{
+border:1px solid #ddd;
+padding:6px;
+text-align:center;
+}
+
+.hidden{display:none}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+<h1>Ucu Math CBT</h1>
+
+<!-- LOGIN -->
+<div id="loginMenu" class="card">
+<h3>Login</h3>
+<input id="loginUser" placeholder="Username">
+<input id="loginPass" type="password" placeholder="Password">
+<button onclick="login()">Login</button>
+<button onclick="showRegister()">Daftar Siswa</button>
+</div>
+
+<!-- REGISTER -->
+<div id="registerMenu" class="card hidden">
+<h3>Pendaftaran Siswa</h3>
+<input id="regUser" placeholder="Username baru">
+<input id="regPass" placeholder="Password">
+<button onclick="daftar()">Daftar</button>
+<button onclick="showLogin()">Kembali</button>
+</div>
+
+<!-- ADMIN -->
+<div id="adminPanel" class="card hidden">
+<h3>Admin Panel</h3>
+
+<label>Token Ujian</label>
+<input id="tokenSet">
+<button onclick="saveToken()">Simpan Token</button>
+
+<label>Timer (menit)</label>
+<input id="timerSet">
+<button onclick="saveTimer()">Simpan Timer</button>
+
+<h4>Upload Soal CSV</h4>
+<input type="file" id="fileInput">
+<button onclick="loadSoal()">Load Soal</button>
+
+<h4>Rekap Nilai</h4>
+<button onclick="exportCSV()">Export CSV</button>
+<button onclick="hapusSemua()">Hapus Semua</button>
+
+<table id="rekap"></table>
+
+<button onclick="logout()">Logout</button>
+</div>
+
+<!-- SISWA -->
+<div id="siswaPanel" class="card hidden">
+<h3>Masukkan Token</h3>
+<input id="tokenInput">
+<button onclick="startExam()">Mulai Ujian</button>
+
+<div id="timer"></div>
+<form id="quiz"></form>
+<button onclick="finish()">Selesai</button>
+
+<div id="hasil" class="result"></div>
+
+<button onclick="logout()">Logout</button>
+</div>
+
+</div>
+
+<script>
+
+const adminUser="rifai";
+const adminPass="argontkj4";
+
+let siswaAktif="";
+let soal=[];
+let waktu=0;
+let timerInt;
+
+function hideAll(){
+document.getElementById("loginMenu").classList.add("hidden");
+document.getElementById("registerMenu").classList.add("hidden");
+document.getElementById("adminPanel").classList.add("hidden");
+document.getElementById("siswaPanel").classList.add("hidden");
+}
+
+function showLogin(){hideAll();loginMenu.classList.remove("hidden")}
+function showRegister(){hideAll();registerMenu.classList.remove("hidden")}
+function showAdmin(){hideAll();adminPanel.classList.remove("hidden");loadRekap()}
+function showSiswa(){hideAll();siswaPanel.classList.remove("hidden")}
+
+function login(){
+let u=loginUser.value;
+let p=loginPass.value;
+
+if(u===adminUser && p===adminPass){showAdmin();return;}
+
+let users=JSON.parse(localStorage.getItem("users")||"{}");
+if(users[u]===p){siswaAktif=u;showSiswa();}
+else alert("Login gagal");
+}
+
+function daftar(){
+let u=regUser.value;
+let p=regPass.value;
+let users=JSON.parse(localStorage.getItem("users")||"{}");
+users[u]=p;
+localStorage.setItem("users",JSON.stringify(users));
+alert("Akun dibuat");
+showLogin();
+}
+
+function logout(){location.reload()}
+
+function saveToken(){localStorage.setItem("token",tokenSet.value);alert("Token disimpan")}
+function saveTimer(){localStorage.setItem("timer",timerSet.value);alert("Timer disimpan")}
+
+function loadSoal(){
+let f=fileInput.files[0];
+let r=new FileReader();
+r.onload=e=>{
+let rows=e.target.result.split("\n");
+soal=[];
+for(let i=1;i<rows.length;i++){
+let c=rows[i].split(",");
+if(c.length>=6)soal.push({s:c[0],A:c[1],B:c[2],C:c[3],D:c[4],k:c[5].trim()});
+}
+localStorage.setItem("soal",JSON.stringify(soal));
+alert("Soal dimuat");
+};
+r.readAsText(f);
+}
+
+function startExam(){
+if(tokenInput.value!==localStorage.getItem("token")){alert("Token salah");return;}
+soal=JSON.parse(localStorage.getItem("soal")||"[]");
+showSoal();
+
+waktu=(parseInt(localStorage.getItem("timer")||"10"))*60;
+timerInt=setInterval(timerTick,1000);
+}
+
+function timerTick(){
+let m=Math.floor(waktu/60);
+let s=waktu%60;
+timer.innerHTML="Waktu: "+m+":"+s;
+waktu--;
+if(waktu<0)finish();
+}
+
+function showSoal(){
+quiz.innerHTML="";
+soal.slice(0,20).forEach((x,i)=>{
+quiz.innerHTML+=`
+<div class="question">
+<b>${i+1}. ${x.s}</b><br>
+<input type=radio name=q${i} value=A>${x.A}<br>
+<input type=radio name=q${i} value=B>${x.B}<br>
+<input type=radio name=q${i} value=C>${x.C}<br>
+<input type=radio name=q${i} value=D>${x.D}<br>
+</div>`;
+});
+}
+
+function finish(){
+clearInterval(timerInt);
+let skor=0;
+
+soal.slice(0,20).forEach((x,i)=>{
+let j=document.querySelector(`input[name=q${i}]:checked`);
+if(j && j.value===x.k) skor++;
+});
+
+let nilai=skor*5;
+hasil.innerHTML="Nilai Anda: "+nilai;
+
+let data=JSON.parse(localStorage.getItem("nilai")||"[]");
+data.push({nama:siswaAktif,nilai:nilai});
+localStorage.setItem("nilai",JSON.stringify(data));
+}
+
+function loadRekap(){
+let data=JSON.parse(localStorage.getItem("nilai")||"[]");
+rekap.innerHTML="<tr><th>Nama</th><th>Nilai</th><th>Hapus</th></tr>";
+data.forEach((d,i)=>{
+rekap.innerHTML+=`
+<tr>
+<td>${d.nama}</td>
+<td>${d.nilai}</td>
+<td><button onclick="hapus(${i})">X</button></td>
+</tr>`;
+});
+}
+
+function hapus(i){
+let data=JSON.parse(localStorage.getItem("nilai"));
+data.splice(i,1);
+localStorage.setItem("nilai",JSON.stringify(data));
+loadRekap();
+}
+
+function hapusSemua(){
+localStorage.removeItem("nilai");
+loadRekap();
+}
+
+function exportCSV(){
+let data=JSON.parse(localStorage.getItem("nilai")||"[]");
+let csv="Nama,Nilai\n";
+data.forEach(d=>csv+=d.nama+","+d.nilai+"\n");
+let blob=new Blob([csv]);
+let a=document.createElement("a");
+a.href=URL.createObjectURL(blob);
+a.download="rekap_nilai.csv";
+a.click();
+}
+
+</script>
+
+</body>
+</html>
